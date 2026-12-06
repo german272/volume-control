@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DebugSnapshot.run(model: model)
             return
         }
+        LoginItem.enableOnce()
         panel = PanelController(model: model)
         settings = SettingsWindowController(model: model)
         panel.onOpenSettings = { [weak self] in self?.settings.show() }
