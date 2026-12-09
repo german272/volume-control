@@ -26,6 +26,7 @@ final class SettingsWindowController {
 /// Polls permission states that have no change notifications.
 private final class PermissionState: ObservableObject {
     @Published var accessibility = false
+    @Published var inputMonitoring = false
     @Published var capture = AudioCapturePermission.Status.unknown
     @Published var launchAtLogin = false
     private var timer: Timer?
@@ -39,6 +40,7 @@ private final class PermissionState: ObservableObject {
 
     func refresh() {
         accessibility = AXIsProcessTrusted()
+        inputMonitoring = HotKeyManager.inputMonitoringGranted
         capture = AudioCapturePermission.status
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -51,6 +53,7 @@ struct SettingsView: View {
     @State private var clientSecret = ""
     @State private var discordStatus = ""
     @State private var loginError: String?
+    @State private var externalMute = HotKeyManager.shared.externalMuteOpensMixer
 
     var body: some View {
         Form {
@@ -73,6 +76,29 @@ struct SettingsView: View {
                         HotKeyManager.openAccessibilitySettings()
                     }
                 )
+                Toggle(isOn: Binding(
+                    get: { externalMute },
+                    set: { externalMute = $0; HotKeyManager.shared.externalMuteOpensMixer = $0; permissions.refresh() }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Кнопка Mute на внешней клавиатуре открывает микшер")
+                        Text("Например, нажатие на крутилку громкости Keychron. F10 на клавиатуре MacBook по-прежнему выключает звук.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if externalMute {
+                    PermissionRow(
+                        title: "Мониторинг ввода",
+                        detail: "Нужен, чтобы понять, с какой клавиатуры пришло нажатие Mute.",
+                        granted: permissions.inputMonitoring,
+                        action: {
+                            if !HotKeyManager.shared.startExternalButtonMonitor(prompt: true) {
+                                HotKeyManager.openInputMonitoringSettings()
+                            }
+                            permissions.refresh()
+                        }
+                    )
+                }
                 PermissionRow(
                     title: "Запись системного звука",
                     detail: "Нужна для громкости отдельных приложений (кроме Spotify и Discord в режиме интеграции).",
